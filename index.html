@@ -1,0 +1,1208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Sky Dragon Runner</title>
+
+<!-- PWA / PWABuilder required tags -->
+<meta name="description" content="Fly your dragon through the endless sky and avoid every obstacle in your path. An original endless runner game.">
+<meta name="theme-color" content="#0b0620">
+<meta name="background-color" content="#0b0620">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Sky Dragon">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="512x512" href="icons/icon-512.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<style>
+  :root{ --accent:#ff8c42; --panel-bg: rgba(15,10,35,0.94); }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{ margin:0; padding:0; width:100%; height:100%; overflow:hidden;
+    background:#0b0620; font-family:'Trebuchet MS', Arial, sans-serif; color:#fff; user-select:none; }
+  #wrapper{ position:relative; width:100vw; height:100vh; display:flex; align-items:center; justify-content:center; }
+  #stage{ position:relative; width:100%; max-width:900px; aspect-ratio:900/400; background:#000; }
+  canvas{ width:100%; height:100%; display:block; touch-action:none; border-radius:10px; }
+  #hud{ position:absolute; top:8px; left:0; width:100%; padding:0 12px; display:flex; justify-content:space-between;
+    font-size:clamp(11px,2vw,16px); text-shadow:0 0 6px rgba(0,0,0,0.9); z-index:4; pointer-events:none; }
+  .hud-left, .hud-right{ display:flex; flex-direction:column; gap:2px; }
+  .hud-right{ align-items:flex-end; }
+  #hud span{color:#ffe066;}
+  #comboTag{ position:absolute; top:8px; left:50%; transform:translateX(-50%); font-size:clamp(12px,2.4vw,18px);
+    color:#ff9ce0; text-shadow:0 0 8px #ff9ce0; z-index:4; opacity:0; transition:opacity 0.2s; }
+  #powerToast{ position:absolute; top:34px; left:50%; transform:translateX(-50%); font-size:clamp(11px,2.2vw,16px);
+    color:#66ff99; text-shadow:0 0 8px #66ff99; z-index:5; opacity:0; transition:opacity 0.3s; pointer-events:none;
+    background:rgba(0,0,0,0.4); padding:3px 10px; border-radius:8px; white-space:nowrap; }
+  #powerupBar{ position:absolute; top:56px; left:12px; display:flex; gap:6px; z-index:4; }
+  .puIcon{ width:28px; height:28px; border-radius:50%; background:rgba(0,0,0,0.5); border:2px solid #fff;
+    display:flex; align-items:center; justify-content:center; font-size:14px; position:relative; overflow:hidden; }
+  .puIcon .ring{ position:absolute; bottom:0; left:0; width:100%; background:rgba(255,255,255,0.35); }
+  #bossBanner{ position:absolute; top:40%; left:0; width:100%; text-align:center; z-index:8;
+    font-size:clamp(18px,4vw,30px); color:#ff5c5c; text-shadow:0 0 14px #ff5c5c; opacity:0; transition:opacity 0.3s; pointer-events:none; }
+  #topRightBtns{ position:absolute; top:8px; right:10px; z-index:6; display:flex; gap:6px; pointer-events:auto; }
+  .iconBtn{ background:rgba(0,0,0,0.45); border:1px solid rgba(255,255,255,0.3); color:#fff;
+    border-radius:8px; width:32px; height:32px; font-size:14px; cursor:pointer; }
+  #abilityBtn{ position:absolute; bottom:14px; right:14px; z-index:6; width:66px; height:66px; border-radius:50%;
+    border:3px solid #fff; background:radial-gradient(circle at 35% 30%, #ffd166, #d97706); color:#111; font-weight:bold;
+    font-size:10px; cursor:pointer; display:flex; align-items:center; justify-content:center; text-align:center;
+    box-shadow:0 0 20px rgba(255,209,102,0.6); }
+  #abilityBtn.cooldown{opacity:0.4; pointer-events:none;}
+  .overlay{ position:absolute; inset:0; background:var(--panel-bg); display:flex; flex-direction:column; align-items:center;
+    justify-content:center; text-align:center; z-index:10; padding:14px; border-radius:10px; overflow-y:auto; }
+  .hidden{display:none !important;}
+  h1{ margin:0 0 4px 0; font-size:clamp(20px,5vw,34px); text-shadow:0 0 12px var(--accent), 0 0 24px #ff8c4288; }
+  h2{ margin:4px 0; font-size:clamp(15px,3vw,20px); color:#ffe066; }
+  .subtitle{ color:#c9b3ff; margin-bottom:10px; font-size:clamp(10px,1.8vw,14px); }
+  .bigBtn{ padding:10px 22px; margin:5px; font-size:clamp(12px,2.2vw,16px); font-weight:bold; border:none;
+    border-radius:10px; cursor:pointer; color:#fff; background:linear-gradient(135deg,#7b2ff7,#4c1d95);
+    box-shadow:0 4px 14px rgba(123,47,247,0.5); }
+  .bigBtn:active{transform:scale(0.96);}
+  .bigBtn.small{ padding:7px 14px; font-size:12px; }
+  #charGrid{ display:grid; grid-template-columns:repeat(auto-fit,minmax(110px,1fr)); gap:8px; width:100%;
+    max-width:640px; margin:8px 0; max-height:34vh; overflow-y:auto; padding:4px; }
+  .charCard{ background:rgba(255,255,255,0.06); border:2px solid rgba(255,255,255,0.15); border-radius:10px;
+    padding:6px; cursor:pointer; position:relative; transition:transform 0.15s, border-color 0.15s; }
+  .charCard.selected{border-color:#ffe066; box-shadow:0 0 14px rgba(255,224,102,0.5);}
+  .charCard.locked{opacity:0.5;}
+  .charCard:active{transform:scale(0.96);}
+  .charName{font-weight:bold; font-size:12px; margin-top:4px;}
+  .charAbility{font-size:9px; color:#c9b3ff; margin-top:2px;}
+  .charPowers{font-size:8px; color:#66ff99; margin-top:2px;}
+  .lockIcon{position:absolute; top:4px; right:6px; font-size:13px;}
+  .statRow{font-size:11px; margin-top:6px; color:#c9b3ff;}
+  .listBox{ width:100%; max-width:520px; max-height:38vh; overflow-y:auto; text-align:left; margin:8px 0; }
+  .listItem{ background:rgba(255,255,255,0.05); border-radius:8px; padding:8px 10px; margin-bottom:6px; font-size:12px; }
+  .listItem.done{ border-left:4px solid #66ff99; }
+  .listItem .prog{ font-size:10px; color:#c9b3ff; margin-top:3px; }
+  .menuRow{ display:flex; gap:8px; flex-wrap:wrap; justify-content:center; margin-top:6px; }
+  .settingsRow{ display:flex; align-items:center; justify-content:space-between; width:100%; max-width:340px;
+    background:rgba(255,255,255,0.05); padding:8px 12px; border-radius:8px; margin:5px 0; font-size:13px; }
+  .toggle{ width:44px; height:24px; border-radius:14px; background:#444; position:relative; cursor:pointer; border:none; }
+  .toggle.on{ background:#34d399; }
+  .toggle .knob{ width:18px; height:18px; border-radius:50%; background:#fff; position:absolute; top:3px; left:3px; transition:left 0.15s; }
+  .toggle.on .knob{ left:23px; }
+  #loadingBar{ width:70%; max-width:300px; height:14px; background:rgba(255,255,255,0.15); border-radius:8px; overflow:hidden; margin-top:14px; }
+  #loadingFill{ height:100%; width:0%; background:linear-gradient(90deg,#7b2ff7,#ff8c42); transition:width 0.1s; }
+  #dailyPopup{ position:absolute; inset:0; background:rgba(0,0,0,0.75); z-index:20; display:flex; align-items:center;
+    justify-content:center; flex-direction:column; text-align:center; }
+</style>
+</head>
+<body>
+<div id="wrapper">
+  <div id="stage">
+    <canvas id="gameCanvas" width="900" height="400"></canvas>
+
+    <div id="hud" class="hidden">
+      <div class="hud-left">
+        <div>Score: <span id="scoreVal">0</span></div>
+        <div>Coins: <span id="coinVal">0</span></div>
+        <div id="envLabel" style="font-size:11px; opacity:0.8;">Misty Meadow</div>
+      </div>
+      <div class="hud-right">
+        <div>Best: <span id="bestVal">0</span></div>
+        <div>Lv <span id="levelVal">1</span></div>
+      </div>
+    </div>
+    <div id="comboTag">Combo x1.0</div>
+    <div id="powerToast"></div>
+    <div id="powerupBar"></div>
+    <div id="bossBanner">⚠ BOSS INCOMING ⚠</div>
+
+    <div id="topRightBtns">
+      <button class="iconBtn" id="pauseBtn">❚❚</button>
+    </div>
+    <button id="abilityBtn" class="hidden">ABILITY</button>
+
+    <!-- LOADING SCREEN -->
+    <div id="loadingScreen" class="overlay">
+      <h1>🐉 SKY DRAGON</h1>
+      <div class="subtitle">Loading world...</div>
+      <div id="loadingBar"><div id="loadingFill"></div></div>
+    </div>
+
+    <!-- INTRO / DESCRIPTION SCREEN -->
+    <div id="introScreen" class="overlay hidden">
+      <h1>🐉 SKY DRAGON</h1>
+      <div class="subtitle" style="max-width:480px; font-size:clamp(13px,2.2vw,16px); line-height:1.5;">
+        Fly your dragon through the endless sky and avoid every obstacle in your path. Challenge yourself to survive longer, beat your high score, and become the ultimate sky flyer.
+      </div>
+      <div class="statRow" style="margin-top:10px; font-style:italic;">— By Kalki</div>
+      <button class="bigBtn" id="introContinueBtn" style="margin-top:16px;">Continue</button>
+    </div>
+
+    <!-- START SCREEN -->
+    <div id="startScreen" class="overlay hidden">
+      <h1>🐉 SKY DRAGON</h1>
+      <div class="subtitle">An original endless runner. All riders can double jump — level up for more superpowers!</div>
+      <div class="statRow">High Score: <span id="startBest">0</span> &nbsp;|&nbsp; Coins: <span id="startCoins">0</span></div>
+      <div class="menuRow">
+        <button class="bigBtn" id="playBtn">▶ Play</button>
+        <button class="bigBtn" id="selectCharBtn">🎮 Characters</button>
+      </div>
+      <div class="menuRow">
+        <button class="bigBtn small" id="missionsBtn">📋 Missions</button>
+        <button class="bigBtn small" id="achieveBtn">🏆 Achievements</button>
+        <button class="bigBtn small" id="settingsBtn">⚙ Settings</button>
+      </div>
+    </div>
+
+    <!-- CHARACTER SELECT -->
+    <div id="charScreen" class="overlay hidden">
+      <h2>Choose Your Dragon Rider</h2>
+      <div class="subtitle" id="charInfoLine">Tap a card to preview. Unlock with coins &amp; score.</div>
+      <div id="charGrid"></div>
+      <div class="menuRow"><button class="bigBtn" id="backFromChar">Back</button><button class="bigBtn" id="startFromChar">Start Game</button></div>
+    </div>
+
+    <!-- MISSIONS -->
+    <div id="missionsScreen" class="overlay hidden">
+      <h2>📋 Daily Missions</h2>
+      <div class="subtitle">Resets every day. Complete them by playing!</div>
+      <div class="listBox" id="missionsList"></div>
+      <button class="bigBtn" id="backFromMissions">Back</button>
+    </div>
+
+    <!-- ACHIEVEMENTS -->
+    <div id="achieveScreen" class="overlay hidden">
+      <h2>🏆 Achievements</h2>
+      <div class="listBox" id="achieveList"></div>
+      <button class="bigBtn" id="backFromAchieve">Back</button>
+    </div>
+
+    <!-- SETTINGS -->
+    <div id="settingsScreen" class="overlay hidden">
+      <h2>⚙ Settings</h2>
+      <div class="settingsRow">Music <button class="toggle" id="musicToggle"><div class="knob"></div></button></div>
+      <div class="settingsRow">Sound Effects <button class="toggle" id="sfxToggle"><div class="knob"></div></button></div>
+      <div class="settingsRow">Graphics Quality <button class="bigBtn small" id="graphicsToggle">High</button></div>
+      <button class="bigBtn" id="backFromSettings">Back</button>
+    </div>
+
+    <!-- PAUSE -->
+    <div id="pauseScreen" class="overlay hidden">
+      <h1>Paused</h1>
+      <button class="bigBtn" id="resumeBtn">▶ Resume</button>
+      <button class="bigBtn" id="menuFromPause">🏠 Main Menu</button>
+    </div>
+
+    <!-- GAME OVER -->
+    <div id="gameOverScreen" class="overlay hidden">
+      <h1>💥 Game Over</h1>
+      <div class="subtitle" id="finalStats"></div>
+      <div class="subtitle" id="finalUnlocks" style="color:#ffe066;"></div>
+      <div class="menuRow">
+        <button class="bigBtn" id="restartBtn">🔄 Restart</button>
+        <button class="bigBtn" id="charFromOver">🎮 Characters</button>
+        <button class="bigBtn" id="menuFromOver">🏠 Menu</button>
+      </div>
+    </div>
+
+    <!-- DAILY REWARD POPUP -->
+    <div id="dailyPopup" class="hidden">
+      <h1>🎁 Daily Reward!</h1>
+      <div class="subtitle" id="dailyRewardText">+50 coins for returning today!</div>
+      <button class="bigBtn" id="claimDailyBtn">Claim</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* =========================================================
+   SKY DRAGON RUNNER -- full mobile-style progression build
+   Original game. All graphics drawn procedurally on canvas.
+   ========================================================= */
+
+// ---------- CANVAS ----------
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const W = canvas.width, H = canvas.height;
+const GROUND_Y = H - 60;
+
+// ---------- DOM ----------
+const $ = id => document.getElementById(id);
+const hud=$('hud'), scoreVal=$('scoreVal'), coinVal=$('coinVal'), bestVal=$('bestVal'), levelVal=$('levelVal'), envLabel=$('envLabel');
+const comboTag=$('comboTag'), powerupBar=$('powerupBar'), bossBanner=$('bossBanner'), powerToast=$('powerToast');
+const loadingScreen=$('loadingScreen'), loadingFill=$('loadingFill');
+const introScreen=$('introScreen');
+const startScreen=$('startScreen'), charScreen=$('charScreen'), pauseScreen=$('pauseScreen'), gameOverScreen=$('gameOverScreen');
+const missionsScreen=$('missionsScreen'), achieveScreen=$('achieveScreen'), settingsScreen=$('settingsScreen');
+const abilityBtn=$('abilityBtn'), pauseBtn=$('pauseBtn'), charGrid=$('charGrid'), charInfoLine=$('charInfoLine');
+const dailyPopup=$('dailyPopup');
+
+// ---------- STORAGE ----------
+const K = {
+  best:'sd_best', coins:'sd_coins', unlocked:'sd_unlocked', selected:'sd_selected',
+  muted:'sd_muted', music:'sd_music', gfx:'sd_gfx', missions:'sd_missions',
+  achieve:'sd_achieve', lastDaily:'sd_lastDaily', totalStats:'sd_totalStats'
+};
+function ln(k,d){ const v=localStorage.getItem(k); return v===null?d:Number(v); }
+function sn(k,v){ localStorage.setItem(k,String(v)); }
+function lj(k,d){ try{ const v=localStorage.getItem(k); return v?JSON.parse(v):d; }catch(e){ return d; } }
+function sj(k,v){ localStorage.setItem(k, JSON.stringify(v)); }
+
+let highScore = ln(K.best,0);
+let totalCoins = ln(K.coins,0);
+let unlockedChars = lj(K.unlocked,['kaito']);
+let selectedCharId = localStorage.getItem(K.selected) || 'kaito';
+let muted = lj(K.muted,false);
+let musicOn = lj(K.music,true);
+let gfxQuality = localStorage.getItem(K.gfx) || 'high';
+let totalStats = lj(K.totalStats, {coinsAllTime:0, bestCombo:0, bossesDefeated:0, gamesPlayed:0});
+
+// ---------- CHARACTERS ----------
+// Every character (except the default, Kaito) gains extra superpowers
+// automatically as the player levels up during a run (level = 1 + floor(score/300)).
+const CHARACTERS = [
+  { id:'kaito', name:'Niral', title:'The Determined', color:'#ff8c42', accent:'#2e86de',
+    unlockCoins:0, unlockScore:0, jumpMult:1, extraLife:false,
+    ability:'surge', abilityName:'Twin Surge', abilityDesc:'Burst of speed and brief invincibility.', cooldown:9000, duration:2500 },
+
+  { id:'ren', name:'Dev', title:'The Swift Blade', color:'#5b6df0', accent:'#f7f7f7',
+    unlockCoins:60, unlockScore:250, jumpMult:1.05, extraLife:false,
+    ability:'dash', abilityName:'Storm Dash', abilityDesc:'Dash forward, phasing through danger.', cooldown:8000, duration:350,
+    levelPowers:[
+      { level:2, id:'ren_triple', name:'Triple Jump', desc:'Gain an extra mid-air jump.',
+        effect:(p)=>{ p.bonusMaxJumps=Math.max(p.bonusMaxJumps,1); } },
+      { level:4, id:'ren_recharge', name:'Quick Recharge', desc:'Storm Dash cooldown reduced by 30%.',
+        effect:(p)=>{ p.cooldownMult=Math.min(p.cooldownMult,0.7); } },
+      { level:6, id:'ren_trail', name:'Storm Trail', desc:'Each dash leaves you briefly invincible.',
+        effect:(p)=>{ p.stormTrail=true; } }
+    ]},
+
+  { id:'haru', name:'Bala', title:'The Calm Eye', color:'#6b7280', accent:'#e5e7eb',
+    unlockCoins:140, unlockScore:550, jumpMult:1, extraLife:false,
+    ability:'slow', abilityName:'Mirage Eye', abilityDesc:'Slows the world for easy timing.', cooldown:12000, duration:3000,
+    levelPowers:[
+      { level:2, id:'haru_vanish', name:'Vanish the Distractions', desc:'Clears rain, snow and fog so you can focus.',
+        effect:(p)=>{ p.vanishDistractions=true; weatherParticles=[]; } },
+      { level:4, id:'haru_extend', name:'Extended Focus', desc:'Mirage Eye lasts 50% longer.',
+        effect:(p)=>{ p.abilityDurationMult=Math.max(p.abilityDurationMult,1.5); } },
+      { level:6, id:'haru_sense', name:'Danger Sense', desc:'Automatically slows time when danger is close.',
+        effect:(p)=>{ p.autoSlow=true; } }
+    ]},
+
+  { id:'toran', name:'Ash', title:'The Iron Sage', color:'#d97706', accent:'#78350f',
+    unlockCoins:250, unlockScore:1000, jumpMult:1.3, extraLife:true,
+    ability:'shield', abilityName:'Iron Resolve', abilityDesc:'Shield that blocks the next hit.', cooldown:15000, duration:5000,
+    levelPowers:[
+      { level:2, id:'toran_reinforced', name:'Reinforced Shield', desc:'Iron Resolve now blocks two hits.',
+        effect:(p)=>{ p.shieldCharges=Math.max(p.shieldCharges,2); } },
+      { level:4, id:'toran_tempered', name:'Tempered Resolve', desc:'Ability cooldown reduced by 25%.',
+        effect:(p)=>{ p.cooldownMult=Math.min(p.cooldownMult,0.75); } },
+      { level:6, id:'toran_secondwind', name:'Second Wind', desc:'Survive one fatal hit per run.',
+        effect:(p)=>{ p.secondWind=true; } }
+    ]},
+
+  { id:'kaze', name:'Keshav', title:'The Flash Step', color:'#facc15', accent:'#fff7ae',
+    unlockCoins:400, unlockScore:1800, jumpMult:1, extraLife:false,
+    ability:'teleport', abilityName:'Flicker Step', abilityDesc:'Teleport past danger instantly.', cooldown:10000, duration:0,
+    levelPowers:[
+      { level:2, id:'kaze_after', name:'Afterimage', desc:'Brief invincibility after every Flicker Step.',
+        effect:(p)=>{ p.afterimage=true; } },
+      { level:4, id:'kaze_double', name:'Double Flicker', desc:'Flicker Step gains a second charge.',
+        effect:(p)=>{ p.abilityCharges=Math.max(p.abilityCharges,2); p.abilityChargesLeft=Math.min(p.abilityChargesLeft+1,p.abilityCharges); } },
+      { level:6, id:'kaze_emergency', name:'Emergency Step', desc:'Auto-teleports you out of a fatal hit once per run.',
+        effect:(p)=>{ p.emergencyStep=true; } }
+    ]}
+];
+function getChar(id){ return CHARACTERS.find(c=>c.id===id)||CHARACTERS[0]; }
+
+// ---------- ENVIRONMENTS & WEATHER ----------
+const ENVIRONMENTS = [
+  { id:'meadow', name:'Misty Meadow', ground:'#2e2350', groundTop:'#42356e', hill:'rgba(60,40,90,0.5)' },
+  { id:'desert', name:'Sunset Dunes', ground:'#7a4a2b', groundTop:'#a5713f', hill:'rgba(150,90,40,0.4)' },
+  { id:'snow',   name:'Frozen Peaks', ground:'#7d93b0', groundTop:'#cfe3f7', hill:'rgba(150,180,220,0.5)' },
+  { id:'volcano',name:'Ember Wastes', ground:'#3a1414', groundTop:'#5c1f1f', hill:'rgba(120,30,30,0.5)' }
+];
+const WEATHER_TYPES = ['clear','rain','snow','fog'];
+const ENV_SWITCH_SCORE = 500;
+let envIndex = 0, currentWeather = 'clear';
+let weatherParticles = [];
+
+// ---------- SOUND ----------
+let audioCtx=null;
+function ensureAudio(){ if(!audioCtx){ audioCtx=new (window.AudioContext||window.webkitAudioContext)(); } }
+function beep(freq,dur,type='sine',vol=0.15){
+  if(muted) return;
+  try{
+    ensureAudio();
+    const osc=audioCtx.createOscillator(), gain=audioCtx.createGain();
+    osc.type=type; osc.frequency.value=freq; gain.gain.value=vol;
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.start(); gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime+dur);
+    osc.stop(audioCtx.currentTime+dur);
+  }catch(e){}
+}
+const SFX = {
+  jump:()=>beep(520,0.15,'square',0.12), coin:()=>beep(880,0.1,'sine',0.14),
+  crash:()=>beep(120,0.4,'sawtooth',0.2), unlock:()=>beep(660,0.25,'triangle',0.18),
+  ability:()=>beep(740,0.2,'square',0.15), powerup:()=>beep(990,0.18,'triangle',0.16),
+  boss:()=>beep(200,0.5,'sawtooth',0.2), combo:()=>beep(1200,0.08,'sine',0.1)
+};
+// simple ambient music loop (procedural, no external files)
+let musicTimer=null, musicNoteIdx=0;
+const MUSIC_NOTES=[220,246,262,294,262,246];
+function startMusic(){
+  if(musicTimer||!musicOn) return;
+  musicTimer = setInterval(()=>{
+    if(!musicOn||muted) return;
+    beep(MUSIC_NOTES[musicNoteIdx%MUSIC_NOTES.length], 0.5, 'sine', 0.035);
+    musicNoteIdx++;
+  }, 700);
+}
+function stopMusic(){ clearInterval(musicTimer); musicTimer=null; }
+
+// ---------- PARTICLES ----------
+class Particle{
+  constructor(x,y,vx,vy,color,life,size){ this.x=x;this.y=y;this.vx=vx;this.vy=vy;this.color=color;this.life=life;this.maxLife=life;this.size=size; }
+  update(dt){ this.x+=this.vx*dt; this.y+=this.vy*dt; this.vy+=0.02*dt; this.life-=dt; }
+  draw(ctx){ const a=Math.max(this.life/this.maxLife,0); ctx.globalAlpha=a; ctx.fillStyle=this.color; ctx.beginPath(); ctx.arc(this.x,this.y,this.size*a,0,Math.PI*2); ctx.fill(); ctx.globalAlpha=1; }
+}
+let particles=[];
+function spawnParticles(x,y,color,count,spread){
+  const scale = gfxQuality==='low' ? 0.4 : 1;
+  const n = Math.max(1,Math.round(count*scale));
+  for(let i=0;i<n;i++){
+    const ang=Math.random()*Math.PI*2, spd=Math.random()*spread;
+    particles.push(new Particle(x,y,Math.cos(ang)*spd,Math.sin(ang)*spd-1,color,20+Math.random()*20,2+Math.random()*3));
+  }
+}
+
+// ---------- POWER-UPS ----------
+const POWERUP_TYPES = [
+  { id:'shield', icon:'🛡️', color:'#7cd6ff', duration:6000 },
+  { id:'magnet', icon:'🧲', color:'#ff6ec7', duration:7000 },
+  { id:'doubleJump', icon:'⤴', color:'#66ff99', duration:8000 },
+  { id:'speed', icon:'⚡', color:'#ffe066', duration:5000 },
+  { id:'invincible', icon:'⭐', color:'#ffd700', duration:4000 }
+];
+class PowerupPickup{
+  constructor(x,y,type){ this.x=x;this.y=y;this.type=type;this.r=11;this.taken=false;this.phase=Math.random()*10; }
+  update(dt){ this.phase+=dt*0.01; }
+  getBox(){ return {x:this.x-this.r,y:this.y-this.r,w:this.r*2,h:this.r*2}; }
+  draw(ctx){
+    if(this.taken) return;
+    const bob=Math.sin(this.phase*3)*3;
+    ctx.save(); ctx.translate(this.x,this.y+bob);
+    ctx.beginPath(); ctx.arc(0,0,this.r,0,Math.PI*2);
+    ctx.fillStyle='rgba(0,0,0,0.4)'; ctx.fill();
+    ctx.strokeStyle=this.type.color; ctx.lineWidth=2; ctx.stroke();
+    ctx.font='13px Arial'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText(this.type.icon,0,1);
+    ctx.restore();
+  }
+}
+
+// ---------- PLAYER ----------
+class Player{
+  constructor(charData){
+    this.setCharacter(charData);
+    this.x=110; this.y=GROUND_Y; this.vy=0; this.w=44; this.h=40;
+    this.onGround=true; this.jumpHeld=false; this.jumpTime=0; this.maxJumpHold=220;
+    this.gravity=0.0016; this.jumpVel=-0.62; this.wingPhase=0;
+    this.shielded=false; this.invincible=false; this.abilityTimer=0; this.abilityCooldownLeft=0;
+
+    // All riders get a base double jump (2 total jumps). The doubleJump
+    // powerup grants a temporary 3rd jump on top of that.
+    this.baseMaxJumps=2;
+    this.jumpsUsed=0;
+    this.bonusMaxJumps=0; // from level-up superpowers (e.g. Ren's Triple Jump)
+
+    // Level-up superpower state (defaults are "no effect"; characters unlock these via levelPowers)
+    this.cooldownMult=1;
+    this.abilityDurationMult=1;
+    this.shieldCharges=1;
+    this.shieldHitsLeft=0;
+    this.secondWind=false; this.secondWindUsed=false;
+    this.vanishDistractions=false;
+    this.autoSlow=false; this.autoSlowCooldown=0;
+    this.stormTrail=false;
+    this.afterimage=false;
+    this.abilityCharges=1; this.abilityChargesLeft=1;
+    this.emergencyStep=false; this.emergencyStepUsed=false;
+    this.invincibleStack=0;
+    this.unlockedPowers=[];
+
+    this.powerups={ shield:0, magnet:0, doubleJump:0, speed:0, invincible:0 };
+  }
+  setCharacter(cd){ this.data=cd; }
+  startJump(){
+    const allowedJumps = this.baseMaxJumps + this.bonusMaxJumps + (this.powerups.doubleJump>0 ? 1 : 0);
+    if(this.onGround){
+      this.vy=this.jumpVel*this.data.jumpMult; this.onGround=false; this.jumpHeld=true; this.jumpTime=0;
+      this.jumpsUsed=1;
+      spawnParticles(this.x,GROUND_Y,'#c9b3ff',8,1.2); SFX.jump();
+    } else if(this.jumpsUsed < allowedJumps){
+      // air jump (double/triple jump) - slightly weaker than the ground jump
+      this.vy=this.jumpVel*0.85; this.jumpHeld=true; this.jumpTime=0; this.jumpsUsed++;
+      spawnParticles(this.x,this.y,'#66ff99',10,1.4); SFX.jump();
+    } else { this.jumpHeld=true; }
+  }
+  releaseJump(){ this.jumpHeld=false; }
+  update(dt){
+    this.wingPhase+=dt*0.01;
+    if(!this.onGround){
+      if(this.jumpHeld && this.jumpTime<this.maxJumpHold){ this.vy+=this.gravity*0.45*dt; this.jumpTime+=dt; }
+      else{ this.vy+=this.gravity*dt; }
+      this.y+=this.vy*dt;
+      if(this.y>=GROUND_Y){ this.y=GROUND_Y; this.vy=0; this.onGround=true; this.jumpsUsed=0; spawnParticles(this.x,GROUND_Y,'#8892b0',6,0.8); }
+    }
+    if(this.abilityTimer>0) this.abilityTimer-=dt;
+    if(this.abilityCooldownLeft>0){
+      this.abilityCooldownLeft-=dt;
+      if(this.abilityCooldownLeft<=0){ this.abilityCooldownLeft=0; this.abilityChargesLeft=this.abilityCharges; }
+    }
+    if(this.autoSlowCooldown>0) this.autoSlowCooldown-=dt;
+    for(const k in this.powerups){ if(this.powerups[k]>0) this.powerups[k]=Math.max(0,this.powerups[k]-dt); }
+  }
+  getBox(){ return {x:this.x-this.w/2, y:this.y-this.h, w:this.w, h:this.h}; }
+  draw(ctx){
+    ctx.save(); ctx.translate(this.x,this.y);
+    const bob=this.onGround?Math.sin(this.wingPhase*4)*2:0;
+    ctx.translate(0,bob-this.h/2);
+    if(this.shielded||this.powerups.shield>0){ ctx.beginPath(); ctx.arc(0,0,32,0,Math.PI*2); ctx.strokeStyle='rgba(120,200,255,0.8)'; ctx.lineWidth=3; ctx.stroke(); }
+    if(this.powerups.magnet>0){ ctx.beginPath(); ctx.arc(0,0,60,0,Math.PI*2); ctx.strokeStyle='rgba(255,110,199,0.3)'; ctx.lineWidth=2; ctx.stroke(); }
+    if(this.invincible||this.powerups.invincible>0){ ctx.shadowColor=this.data.accent; ctx.shadowBlur=18; }
+    ctx.fillStyle=this.data.color;
+    ctx.beginPath(); ctx.ellipse(0,0,20,14,0,0,Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(16,-8,10,8,-0.3,0,Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(24,-6,5,3,0,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='#111'; ctx.beginPath(); ctx.arc(19,-10,1.6,0,Math.PI*2); ctx.fill();
+    const flap=Math.sin(this.wingPhase*6)*(this.onGround?0.3:1);
+    ctx.fillStyle=this.data.accent;
+    ctx.beginPath(); ctx.moveTo(-4,-4); ctx.quadraticCurveTo(-20,-20-flap*10,-28,-2-flap*4); ctx.quadraticCurveTo(-16,2,-4,6); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle=this.data.color; ctx.lineWidth=6;
+    ctx.beginPath(); ctx.moveTo(-18,4); ctx.quadraticCurveTo(-30,8+Math.sin(this.wingPhase*5)*4,-36,0); ctx.stroke();
+    const legPhase=this.onGround?Math.sin(this.wingPhase*8):0;
+    ctx.lineWidth=5;
+    ctx.beginPath(); ctx.moveTo(-6,10); ctx.lineTo(-6+legPhase*6,18); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(6,10); ctx.lineTo(6-legPhase*6,18); ctx.stroke();
+    ctx.restore();
+  }
+}
+
+// helper: stackable temporary invincibility so overlapping effects (surge, storm trail,
+// afterimage, second wind) don't clobber each other when they end
+function grantTempInvincibility(pl, ms){
+  pl.invincibleStack = (pl.invincibleStack||0)+1;
+  pl.invincible = true;
+  setTimeout(()=>{ pl.invincibleStack=Math.max(0,pl.invincibleStack-1); if(pl.invincibleStack<=0) pl.invincible=false; }, ms);
+}
+
+// ---------- OBSTACLES ----------
+const BASE_OBSTACLES=['rock','stump','spike'];
+const ADV_OBSTACLES=['doubleSpike','tallWall'];
+class Obstacle{
+  constructor(x,type){
+    this.type=type; this.x=x;
+    if(type==='rock'){ this.w=34; this.h=28; }
+    else if(type==='stump'){ this.w=26; this.h=34; }
+    else if(type==='spike'){ this.w=24; this.h=22; }
+    else if(type==='doubleSpike'){ this.w=40; this.h=26; }
+    else { this.w=22; this.h=52; } // tallWall
+    this.y=GROUND_Y; this.cleared=false;
+  }
+  getBox(){ return {x:this.x-this.w/2, y:this.y-this.h, w:this.w, h:this.h}; }
+  draw(ctx){
+    ctx.save(); ctx.translate(this.x,this.y);
+    if(this.type==='rock'){
+      ctx.fillStyle='#6b6b7a';
+      ctx.beginPath(); ctx.moveTo(-this.w/2,0); ctx.lineTo(-this.w/2+4,-this.h*0.6); ctx.lineTo(-4,-this.h);
+      ctx.lineTo(this.w/2-6,-this.h*0.7); ctx.lineTo(this.w/2,0); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle='#4a4a55'; ctx.lineWidth=1.5; ctx.stroke();
+    } else if(this.type==='stump'){
+      ctx.fillStyle='#7a4a2b'; ctx.fillRect(-this.w/2,-this.h,this.w,this.h);
+      ctx.strokeStyle='#4a2c15';
+      for(let i=1;i<3;i++){ ctx.beginPath(); ctx.ellipse(0,-this.h+(this.h/3)*i,this.w/2-2,4,0,0,Math.PI*2); ctx.stroke(); }
+    } else if(this.type==='spike'){
+      ctx.fillStyle='#c23b3b'; const n=3;
+      for(let i=0;i<n;i++){ const sx=-this.w/2+(this.w/n)*i;
+        ctx.beginPath(); ctx.moveTo(sx,0); ctx.lineTo(sx+this.w/(n*2),-this.h); ctx.lineTo(sx+this.w/n,0); ctx.closePath(); ctx.fill(); }
+    } else if(this.type==='doubleSpike'){
+      ctx.fillStyle='#e05a5a'; const n=5;
+      for(let i=0;i<n;i++){ const sx=-this.w/2+(this.w/n)*i;
+        ctx.beginPath(); ctx.moveTo(sx,0); ctx.lineTo(sx+this.w/(n*2),-this.h); ctx.lineTo(sx+this.w/n,0); ctx.closePath(); ctx.fill(); }
+    } else { // tallWall
+      ctx.fillStyle='#5b4a7a'; ctx.fillRect(-this.w/2,-this.h,this.w,this.h);
+      ctx.strokeStyle='#392c52'; ctx.lineWidth=2; ctx.strokeRect(-this.w/2,-this.h,this.w,this.h);
+    }
+    ctx.restore();
+  }
+}
+
+// ---------- COINS ----------
+class Coin{
+  constructor(x,y){ this.x=x;this.y=y;this.r=8;this.taken=false;this.phase=Math.random()*10; }
+  update(dt){ this.phase+=dt*0.01; }
+  getBox(){ return {x:this.x-this.r,y:this.y-this.r,w:this.r*2,h:this.r*2}; }
+  draw(ctx){
+    if(this.taken) return;
+    const bob=Math.sin(this.phase*3)*3;
+    ctx.save(); ctx.translate(this.x,this.y+bob);
+    const grad=ctx.createRadialGradient(0,0,0,0,0,this.r);
+    grad.addColorStop(0,'#fff7ae'); grad.addColorStop(1,'#ffb703');
+    ctx.fillStyle=grad; ctx.beginPath(); ctx.arc(0,0,this.r,0,Math.PI*2); ctx.fill();
+    ctx.strokeStyle='#c77c02'; ctx.lineWidth=1.5; ctx.stroke();
+    ctx.restore();
+  }
+}
+
+function overlap(a,b){ return a.x<b.x+b.w && a.x+a.w>b.x && a.y<b.y+b.h && a.y+a.h>b.y; }
+
+// ---------- GAME STATE ----------
+let state='loading';
+let player;
+let obstacles=[], coins=[], powerups=[];
+let score=0, coinsThisRun=0, level=1;
+let gameSpeed=0.28, baseSpeed=0.28;
+let elapsedTime=0;
+let spawnTimer=0, coinTimer=0, powerupTimer=0;
+let lastTime=0;
+let dayNightPhase=0;
+let previewCharId=selectedCharId;
+let comboCount=0, comboTimer=0;
+let bossActive=false, bossObstaclesRemaining=0, nextBossScore=1200, bossFlashPhase=0;
+let abilitiesUsedThisRun=0, survivalStartTime=0;
+let autoSlowTimer=0;
+let lastAppliedLevel=1;
+
+// ---------- MISSIONS ----------
+const MISSION_POOL = [
+  { id:'coins50', label:'Collect 50 coins in one run', type:'coins', target:50 },
+  { id:'coins100', label:'Collect 100 coins in one run', type:'coins', target:100 },
+  { id:'score500', label:'Reach a score of 500', type:'score', target:500 },
+  { id:'score1000', label:'Reach a score of 1000', type:'score', target:1000 },
+  { id:'survive60', label:'Survive 60 seconds in one run', type:'survive', target:60 },
+  { id:'ability3', label:'Use your ability 3 times in one run', type:'ability', target:3 },
+  { id:'combo10', label:'Reach a combo of x10', type:'combo', target:10 }
+];
+function todayStr(){ const d=new Date(); return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`; }
+let missionsData = lj(K.missions, null);
+function ensureMissions(){
+  if(!missionsData || missionsData.date!==todayStr()){
+    const shuffled=[...MISSION_POOL].sort(()=>Math.random()-0.5).slice(0,3);
+    missionsData = { date: todayStr(), missions: shuffled.map(m=>({...m, progress:0, claimed:false})) };
+    sj(K.missions, missionsData);
+  }
+}
+function updateMissionProgress(type, value, mode){
+  ensureMissions();
+  let changed=false;
+  missionsData.missions.forEach(m=>{
+    if(m.type===type && !m.claimed){
+      const newVal = mode==='max' ? Math.max(m.progress,value) : m.progress+value;
+      if(newVal!==m.progress){ m.progress=newVal; changed=true; }
+      if(m.progress>=m.target && !m.claimed){
+        m.claimed=true; totalCoins+=30; sn(K.coins,totalCoins); changed=true;
+      }
+    }
+  });
+  if(changed) sj(K.missions, missionsData);
+}
+function renderMissions(){
+  ensureMissions();
+  const box=$('missionsList'); box.innerHTML='';
+  missionsData.missions.forEach(m=>{
+    const div=document.createElement('div');
+    div.className='listItem'+(m.claimed?' done':'');
+    div.innerHTML=`<div>${m.claimed?'✅':'⏳'} ${m.label}</div><div class="prog">${Math.min(m.progress,m.target)} / ${m.target}${m.claimed?' — +30 coins claimed':''}</div>`;
+    box.appendChild(div);
+  });
+}
+
+// ---------- ACHIEVEMENTS ----------
+const ACHIEVEMENT_LIST = [
+  { id:'firstFlight', label:'First Flight — play your first run', check:()=>totalStats.gamesPlayed>=1 },
+  { id:'coinCollector', label:'Coin Collector — earn 500 coins total', check:()=>totalStats.coinsAllTime>=500 },
+  { id:'survivor', label:'Survivor — reach a score of 2000', check:()=>highScore>=2000 },
+  { id:'comboMaster', label:'Combo Master — reach a x10 combo', check:()=>totalStats.bestCombo>=10 },
+  { id:'bossSlayer', label:'Boss Slayer — defeat your first boss', check:()=>totalStats.bossesDefeated>=1 },
+  { id:'richDragon', label:'Rich Dragon — earn 2000 coins total', check:()=>totalStats.coinsAllTime>=2000 }
+];
+let achievementsUnlocked = lj(K.achieve, []);
+function checkAchievements(){
+  let newly=[];
+  ACHIEVEMENT_LIST.forEach(a=>{
+    if(!achievementsUnlocked.includes(a.id) && a.check()){ achievementsUnlocked.push(a.id); newly.push(a); }
+  });
+  if(newly.length){ sj(K.achieve, achievementsUnlocked); SFX.unlock(); }
+  return newly;
+}
+function renderAchievements(){
+  const box=$('achieveList'); box.innerHTML='';
+  ACHIEVEMENT_LIST.forEach(a=>{
+    const unlocked=achievementsUnlocked.includes(a.id);
+    const div=document.createElement('div');
+    div.className='listItem'+(unlocked?' done':'');
+    div.innerHTML=`${unlocked?'🏆':'🔒'} ${a.label}`;
+    box.appendChild(div);
+  });
+}
+
+// ---------- DAILY REWARD ----------
+function checkDailyReward(){
+  const last = localStorage.getItem(K.lastDaily);
+  if(last!==todayStr()){
+    $('dailyRewardText').textContent = '+50 coins for returning today!';
+    dailyPopup.classList.remove('hidden');
+  }
+}
+$('claimDailyBtn').addEventListener('click', ()=>{
+  totalCoins+=50; sn(K.coins,totalCoins);
+  totalStats.coinsAllTime+=50; sj(K.totalStats,totalStats);
+  localStorage.setItem(K.lastDaily, todayStr());
+  dailyPopup.classList.add('hidden');
+  updateMenuStats();
+});
+
+// ---------- RESET RUN ----------
+function resetRun(){
+  obstacles=[]; coins=[]; powerups=[]; particles=[]; weatherParticles=[];
+  score=0; coinsThisRun=0; level=1;
+  gameSpeed=baseSpeed; elapsedTime=0;
+  spawnTimer=900; coinTimer=1200; powerupTimer=6000;
+  dayNightPhase=0; envIndex=0; currentWeather='clear';
+  comboCount=0; comboTimer=0;
+  bossActive=false; bossObstaclesRemaining=0; nextBossScore=1200;
+  abilitiesUsedThisRun=0; survivalStartTime=0;
+  autoSlowTimer=0; lastAppliedLevel=1;
+  player=new Player(getChar(selectedCharId));
+}
+
+// ---------- SPAWNING ----------
+function currentObstaclePool(){
+  const pool=[...BASE_OBSTACLES];
+  if(score>400) pool.push('doubleSpike');
+  if(score>900) pool.push('tallWall');
+  return pool;
+}
+function spawnObstacle(){
+  const pool=currentObstaclePool();
+  const type=pool[Math.floor(Math.random()*pool.length)];
+  obstacles.push(new Obstacle(W+40,type));
+}
+function spawnCoin(){
+  const y=GROUND_Y-(30+Math.random()*90);
+  coins.push(new Coin(W+40,y));
+}
+function spawnPowerup(){
+  const type=POWERUP_TYPES[Math.floor(Math.random()*POWERUP_TYPES.length)];
+  const y=GROUND_Y-(40+Math.random()*60);
+  powerups.push(new PowerupPickup(W+40,y,type));
+}
+
+// ---------- LEVEL-UP SUPERPOWERS ----------
+function showPowerToast(text){
+  powerToast.textContent = `⚡ ${text} Unlocked!`;
+  powerToast.style.opacity='1';
+  clearTimeout(powerToast._t);
+  powerToast._t = setTimeout(()=>{ powerToast.style.opacity='0'; }, 2800);
+}
+function applyLevelPowers(){
+  if(!player || !player.data.levelPowers) return;
+  player.data.levelPowers.forEach(p=>{
+    if(level>=p.level && !player.unlockedPowers.includes(p.id)){
+      p.effect(player);
+      player.unlockedPowers.push(p.id);
+      showPowerToast(p.name);
+      SFX.unlock();
+      spawnParticles(player.x,player.y-20,'#66ff99',18,3);
+    }
+  });
+}
+
+// ---------- ABILITY ----------
+function useAbility(){
+  if(!player||state!=='playing') return;
+  if(player.abilityChargesLeft<=0) return; // fully on cooldown
+  const a=player.data.ability;
+  const dur = player.data.duration*player.abilityDurationMult;
+  player.abilityChargesLeft--;
+  if(player.abilityChargesLeft<=0){
+    player.abilityCooldownLeft = player.data.cooldown*player.cooldownMult;
+  }
+  abilitiesUsedThisRun++;
+  updateMissionProgress('ability', abilitiesUsedThisRun, 'max');
+  SFX.ability();
+  if(a==='surge'){
+    gameSpeed*=1.6; player.abilityTimer=dur;
+    grantTempInvincibility(player, dur);
+    setTimeout(()=>{ gameSpeed/=1.6; }, dur);
+  } else if(a==='dash'){
+    const range=160;
+    obstacles=obstacles.filter(o=>!(o.x>player.x && o.x<player.x+range));
+    spawnParticles(player.x,player.y-20,player.data.accent,16,3);
+    if(player.stormTrail) grantTempInvincibility(player, 500);
+  } else if(a==='slow'){
+    const original=gameSpeed; gameSpeed*=0.5; player.abilityTimer=dur;
+    setTimeout(()=>{ gameSpeed=original; }, dur);
+  } else if(a==='shield'){
+    player.shielded=true; player.shieldHitsLeft=player.shieldCharges; player.abilityTimer=dur;
+    setTimeout(()=>{ player.shielded=false; player.shieldHitsLeft=0; }, dur);
+  } else if(a==='teleport'){
+    player.x+=120;
+    obstacles=obstacles.filter(o=>!(o.x>player.x-140 && o.x<player.x));
+    setTimeout(()=>{ player.x=110; }, 220);
+    spawnParticles(player.x,player.y-20,player.data.accent,20,4);
+    if(player.afterimage) grantTempInvincibility(player, 500);
+  }
+}
+
+// ---------- POWERUP EFFECTS ----------
+function activatePowerup(type){
+  player.powerups[type.id] = Math.max(player.powerups[type.id]||0, type.duration);
+  SFX.powerup();
+  spawnParticles(player.x,player.y-20,type.color,14,2.5);
+  if(type.id==='speed'){ /* handled per-frame in update via gameSpeed multiplier */ }
+}
+
+// ---------- SKY / DAY-NIGHT ----------
+const SKY_STOPS=[
+  {t:0.0, top:'#1b1140', bottom:'#5a3d8f'},
+  {t:0.25, top:'#ff9a6c', bottom:'#ffd3a0'},
+  {t:0.5, top:'#6ec6ff', bottom:'#bfe9ff'},
+  {t:0.75, top:'#ff7e5f', bottom:'#feb47b'},
+  {t:1.0, top:'#1b1140', bottom:'#5a3d8f'}
+];
+function hexToRgb(hex){ const v=hex.replace('#',''); return {r:parseInt(v.substring(0,2),16), g:parseInt(v.substring(2,4),16), b:parseInt(v.substring(4,6),16)}; }
+function lerpColor(c1,c2,t){ const p1=hexToRgb(c1),p2=hexToRgb(c2);
+  return `rgb(${Math.round(p1.r+(p2.r-p1.r)*t)},${Math.round(p1.g+(p2.g-p1.g)*t)},${Math.round(p1.b+(p2.b-p1.b)*t)})`; }
+function getSkyColors(phase){
+  for(let i=0;i<SKY_STOPS.length-1;i++){
+    const a=SKY_STOPS[i], b=SKY_STOPS[i+1];
+    if(phase>=a.t && phase<=b.t){ const t=(phase-a.t)/(b.t-a.t); return {top:lerpColor(a.top,b.top,t), bottom:lerpColor(a.bottom,b.bottom,t)}; }
+  }
+  return {top:SKY_STOPS[0].top, bottom:SKY_STOPS[0].bottom};
+}
+
+// ---------- ENVIRONMENT SWITCH ----------
+function updateEnvironment(){
+  const newIndex=Math.floor(score/ENV_SWITCH_SCORE)%ENVIRONMENTS.length;
+  if(newIndex!==envIndex){
+    envIndex=newIndex;
+    currentWeather=WEATHER_TYPES[Math.floor(Math.random()*WEATHER_TYPES.length)];
+  }
+  const showWeather = currentWeather!=='clear' && !(player && player.vanishDistractions);
+  envLabel.textContent = ENVIRONMENTS[envIndex].name + (showWeather ? ' · '+currentWeather : '');
+}
+
+// ---------- WEATHER PARTICLES ----------
+function updateWeather(dt){
+  if(gfxQuality==='low') return;
+  if(player && player.vanishDistractions) return; // Haru's "Vanish the Distractions" power
+  if(currentWeather==='rain'){
+    if(Math.random()<0.6) weatherParticles.push({x:Math.random()*W, y:-5, vx:-0.15, vy:0.55, type:'rain'});
+  } else if(currentWeather==='snow'){
+    if(Math.random()<0.25) weatherParticles.push({x:Math.random()*W, y:-5, vx:0.03*(Math.random()-0.5), vy:0.08+Math.random()*0.06, type:'snow'});
+  }
+  weatherParticles.forEach(p=>{ p.x+=p.vx*dt; p.y+=p.vy*dt; });
+  weatherParticles = weatherParticles.filter(p=>p.y<H+10);
+}
+function drawWeather(ctx){
+  if(player && player.vanishDistractions) return;
+  weatherParticles.forEach(p=>{
+    if(p.type==='rain'){ ctx.strokeStyle='rgba(180,200,255,0.5)'; ctx.beginPath(); ctx.moveTo(p.x,p.y); ctx.lineTo(p.x+3,p.y+10); ctx.stroke(); }
+    else{ ctx.fillStyle='rgba(255,255,255,0.85)'; ctx.beginPath(); ctx.arc(p.x,p.y,2,0,Math.PI*2); ctx.fill(); }
+  });
+  if(currentWeather==='fog'){ ctx.fillStyle='rgba(200,200,220,0.12)'; ctx.fillRect(0,0,W,H); }
+}
+
+// ---------- BACKGROUND ----------
+let hillsOffset=0;
+function drawBackground(dt){
+  const env=ENVIRONMENTS[envIndex];
+  const sky=getSkyColors(dayNightPhase);
+  const grad=ctx.createLinearGradient(0,0,0,H);
+  grad.addColorStop(0,sky.top); grad.addColorStop(1,sky.bottom);
+  ctx.fillStyle=grad; ctx.fillRect(0,0,W,H);
+
+  const nightAmount = dayNightPhase<0.15||dayNightPhase>0.9 ? 1 : (dayNightPhase<0.25? 1-((dayNightPhase-0.15)/0.1):0);
+  if(nightAmount>0 && gfxQuality!=='low'){
+    ctx.fillStyle=`rgba(255,255,255,${0.8*nightAmount})`;
+    for(let i=0;i<40;i++){ const sx=(i*67+hillsOffset*0.1)%W; const sy=(i*37)%(H*0.5); ctx.fillRect(sx,sy,2,2); }
+  }
+
+  hillsOffset -= gameSpeed*dt*0.3;
+  if(hillsOffset<-W) hillsOffset+=W;
+  if(gfxQuality!=='low'){
+    ctx.fillStyle=env.hill;
+    for(let i=-1;i<3;i++){
+      const baseX=hillsOffset+i*W/1.4;
+      ctx.beginPath(); ctx.moveTo(baseX,GROUND_Y);
+      ctx.quadraticCurveTo(baseX+W/2.8,GROUND_Y-90,baseX+W/1.4,GROUND_Y);
+      ctx.closePath(); ctx.fill();
+    }
+  }
+
+  ctx.fillStyle=env.ground; ctx.fillRect(0,GROUND_Y,W,H-GROUND_Y);
+  ctx.fillStyle=env.groundTop; ctx.fillRect(0,GROUND_Y,W,6);
+
+  if(bossActive){
+    bossFlashPhase+=dt*0.005;
+    const flash=Math.abs(Math.sin(bossFlashPhase))*0.25;
+    ctx.fillStyle=`rgba(180,0,0,${flash})`;
+    ctx.fillRect(0,0,W,H);
+  }
+
+  drawWeather(ctx);
+}
+
+// ---------- MAIN UPDATE ----------
+function update(dt){
+  elapsedTime+=dt;
+  dayNightPhase=(elapsedTime%60000)/60000;
+  updateEnvironment();
+  updateWeather(dt);
+
+  let speedMult = 1;
+  if(player.powerups.speed>0) speedMult*=1.4;
+  if(autoSlowTimer>0){ speedMult*=0.55; autoSlowTimer-=dt; }
+  gameSpeed = (baseSpeed + (elapsedTime/1000)*0.0018) * speedMult;
+
+  player.update(dt);
+  level = 1+Math.floor(score/300);
+  levelVal.textContent = level;
+  if(level>lastAppliedLevel){ applyLevelPowers(); lastAppliedLevel=level; }
+
+  // Haru's Danger Sense: auto-slow briefly when an obstacle is closing in
+  if(player.autoSlow && player.autoSlowCooldown<=0){
+    const near = obstacles.find(o=>o.x-player.x>0 && o.x-player.x<90);
+    if(near){ autoSlowTimer=450; player.autoSlowCooldown=3000; spawnParticles(player.x,player.y-10,'#c9b3ff',10,2); }
+  }
+
+  // spawn logic (paused during boss ramp-up sequences handled by bossActive)
+  spawnTimer-=dt;
+  if(spawnTimer<=0 && !bossActive){
+    spawnObstacle();
+    spawnTimer=Math.max(650,1300-elapsedTime/60);
+  }
+  coinTimer-=dt;
+  if(coinTimer<=0){ spawnCoin(); coinTimer=900+Math.random()*900; }
+  powerupTimer-=dt;
+  if(powerupTimer<=0){ spawnPowerup(); powerupTimer=9000+Math.random()*6000; }
+
+  // boss trigger
+  if(!bossActive && score>=nextBossScore){
+    bossActive=true; bossObstaclesRemaining=4;
+    obstacles = obstacles.filter(o=>o.x<player.x-20);
+    showBossBanner();
+    SFX.boss();
+  }
+  if(bossActive && obstacles.length===0 && spawnTimer<=0){
+    obstacles.push(new Obstacle(W+40, Math.random()<0.5?'tallWall':'doubleSpike'));
+    spawnTimer=900;
+  }
+
+  const moveAmt=gameSpeed*dt;
+  obstacles.forEach(o=>o.x-=moveAmt);
+  coins.forEach(c=>{ c.x-=moveAmt; c.update(dt); });
+  powerups.forEach(p=>{ p.x-=moveAmt; p.update(dt); });
+
+  // magnet effect: pull nearby coins toward player
+  if(player.powerups.magnet>0){
+    coins.forEach(c=>{
+      if(c.taken) return;
+      const dx=player.x-c.x, dy=player.y-20-c.y, d=Math.hypot(dx,dy);
+      if(d<140){ c.x+=dx*0.08; c.y+=dy*0.08; }
+    });
+  }
+
+  // clear off-screen / boss obstacle passed
+  obstacles = obstacles.filter(o=>{
+    if(o.x<-60){
+      if(bossActive && !o.cleared){ o.cleared=true; bossObstaclesRemaining--; }
+      return false;
+    }
+    return true;
+  });
+  coins = coins.filter(c=>c.x>-40 && !c.taken);
+  powerups = powerups.filter(p=>p.x>-30 && !p.taken);
+
+  if(bossActive && bossObstaclesRemaining<=0){
+    bossActive=false;
+    coinsThisRun+=50; totalCoins+=50; sn(K.coins,totalCoins);
+    totalStats.bossesDefeated++; sj(K.totalStats,totalStats);
+    spawnParticles(player.x,player.y-30,'#ffd700',30,5);
+    hideBossBanner(true);
+  }
+
+  particles.forEach(p=>p.update(dt)); particles=particles.filter(p=>p.life>0);
+
+  // combo timer decay
+  if(comboTimer>0){ comboTimer-=dt; if(comboTimer<=0){ comboCount=0; updateComboUI(); } }
+
+  // collisions
+  const pBox=player.getBox();
+  for(const o of obstacles){
+    if(overlap(pBox,o.getBox())){ handleHit(); break; }
+    else if(!o.cleared && o.x+o.w/2 < player.x && !player.onGround===false){
+      // obstacle passed safely
+    }
+  }
+  // detect perfect clears: obstacle fully passed player while airborne = combo increment
+  obstacles.forEach(o=>{
+    if(!o.cleared && o.x+o.w/2 < player.x-10){
+      o.cleared=true;
+      if(!player.onGround){
+        comboCount++; comboTimer=4000; SFX.combo();
+        totalStats.bestCombo=Math.max(totalStats.bestCombo,comboCount);
+        updateMissionProgress('combo',comboCount,'max');
+        updateComboUI();
+      }
+    }
+  });
+
+  for(const c of coins){
+    if(!c.taken && overlap(pBox,c.getBox())){
+      c.taken=true; coinsThisRun++; totalCoins++; totalStats.coinsAllTime++;
+      SFX.coin(); spawnParticles(c.x,c.y,'#ffd166',10,2);
+    }
+  }
+  for(const p of powerups){
+    if(!p.taken && overlap(pBox,p.getBox())){ p.taken=true; activatePowerup(p.type); }
+  }
+
+  const comboMultiplier = 1+Math.min(comboCount*0.1,2);
+  score += dt*0.01*comboMultiplier;
+  scoreVal.textContent=Math.floor(score);
+  coinVal.textContent=coinsThisRun;
+
+  updateMissionProgress('coins', coinsThisRun, 'max');
+  updateMissionProgress('score', Math.floor(score), 'max');
+  updateMissionProgress('survive', Math.floor(elapsedTime/1000), 'max');
+
+  renderPowerupBar();
+}
+
+function updateComboUI(){
+  const mult=(1+Math.min(comboCount*0.1,2)).toFixed(1);
+  comboTag.textContent = `Combo x${mult}`;
+  comboTag.style.opacity = comboCount>0 ? '1' : '0';
+}
+function renderPowerupBar(){
+  powerupBar.innerHTML='';
+  POWERUP_TYPES.forEach(t=>{
+    const rem=player.powerups[t.id];
+    if(rem>0){
+      const div=document.createElement('div');
+      div.className='puIcon';
+      div.style.borderColor=t.color;
+      div.innerHTML=`${t.icon}<div class="ring" style="height:${Math.min(100,(rem/t.duration)*100)}%;"></div>`;
+      powerupBar.appendChild(div);
+    }
+  });
+}
+function showBossBanner(){ bossBanner.style.opacity='1'; setTimeout(()=>{ bossBanner.textContent='⚔ Dodge the Boss!'; },1200); }
+function hideBossBanner(won){
+  if(won){ bossBanner.textContent='🎉 Boss Defeated! +50 coins'; setTimeout(()=>{ bossBanner.style.opacity='0'; },1800); }
+  else{ bossBanner.style.opacity='0'; }
+  nextBossScore += 1200;
+  setTimeout(()=>{ bossBanner.textContent='⚠ BOSS INCOMING ⚠'; }, 2000);
+}
+
+function handleHit(){
+  if(player.invincible || player.powerups.invincible>0) return;
+  if(player.powerups.shield>0){ player.powerups.shield=0; spawnParticles(player.x,player.y-20,'#7cd6ff',14,3); return; }
+  if(player.shieldHitsLeft>0){
+    player.shieldHitsLeft--; spawnParticles(player.x,player.y-20,'#7cd6ff',14,3);
+    if(player.shieldHitsLeft<=0) player.shielded=false;
+    return;
+  }
+  if(player.secondWind && !player.secondWindUsed){
+    player.secondWindUsed=true;
+    grantTempInvincibility(player, 1500);
+    spawnParticles(player.x,player.y-20,'#ffd700',30,5);
+    showPowerToast('Second Wind');
+    SFX.unlock();
+    return;
+  }
+  if(player.emergencyStep && !player.emergencyStepUsed){
+    player.emergencyStepUsed=true;
+    player.x+=140;
+    obstacles = obstacles.filter(o=>!(o.x>player.x-160 && o.x<player.x));
+    grantTempInvincibility(player, 1200);
+    spawnParticles(player.x,player.y-20,player.data.accent,24,4);
+    showPowerToast('Emergency Step');
+    SFX.ability();
+    return;
+  }
+  SFX.crash();
+  spawnParticles(player.x,player.y-15,'#ff5c5c',26,4);
+  comboCount=0; updateComboUI();
+  endRun();
+}
+
+function endRun(){
+  state='gameover';
+  const finalScore=Math.floor(score);
+  totalStats.gamesPlayed++;
+  if(finalScore>highScore){ highScore=finalScore; sn(K.best,highScore); }
+  sn(K.coins,totalCoins);
+  sj(K.totalStats,totalStats);
+  CHARACTERS.forEach(c=>{
+    if(!unlockedChars.includes(c.id) && totalCoins>=c.unlockCoins && finalScore>=c.unlockScore){
+      unlockedChars.push(c.id); sj(K.unlocked,unlockedChars); SFX.unlock();
+    }
+  });
+  const newAch = checkAchievements();
+  $('finalStats').textContent = `Score: ${finalScore}  |  Best: ${highScore}  |  Coins: +${coinsThisRun} (Total: ${totalCoins})`;
+  $('finalUnlocks').textContent = newAch.length ? `New Achievement: ${newAch.map(a=>a.label.split(' — ')[0]).join(', ')}` : '';
+  hud.classList.add('hidden'); abilityBtn.classList.add('hidden');
+  comboTag.style.opacity='0'; powerupBar.innerHTML=''; bossBanner.style.opacity='0'; powerToast.style.opacity='0';
+  gameOverScreen.classList.remove('hidden');
+}
+
+// ---------- RENDER ----------
+function render(dt){
+  drawBackground(dt);
+  coins.forEach(c=>c.draw(ctx));
+  powerups.forEach(p=>p.draw(ctx));
+  obstacles.forEach(o=>o.draw(ctx));
+  particles.forEach(p=>p.draw(ctx));
+  player.draw(ctx);
+}
+
+// ---------- MAIN LOOP ----------
+function loop(ts){
+  if(!lastTime) lastTime=ts;
+  const dt=Math.min(ts-lastTime,40);
+  lastTime=ts;
+  if(state==='playing'){
+    update(dt); render(dt);
+    if(player.abilityChargesLeft<=0 && player.abilityCooldownLeft>0){ abilityBtn.classList.add('cooldown'); abilityBtn.textContent=Math.ceil(player.abilityCooldownLeft/1000)+'s'; }
+    else{ abilityBtn.classList.remove('cooldown'); abilityBtn.textContent=player.data.abilityName.toUpperCase()+(player.abilityCharges>1?` x${player.abilityChargesLeft}`:''); }
+  } else if(state==='paused'){ render(0); }
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+// ---------- INPUT ----------
+function tryJump(){ if(state==='playing') player.startJump(); }
+function tryRelease(){ if(state==='playing') player.releaseJump(); }
+window.addEventListener('keydown', e=>{
+  if(e.code==='Space'||e.code==='ArrowUp'){ e.preventDefault(); tryJump(); }
+  if(e.code==='KeyP'){ togglePause(); }
+  if(e.code==='KeyE'){ useAbility(); }
+});
+window.addEventListener('keyup', e=>{ if(e.code==='Space'||e.code==='ArrowUp'){ tryRelease(); } });
+canvas.addEventListener('touchstart', e=>{ e.preventDefault(); tryJump(); }, {passive:false});
+canvas.addEventListener('touchend', e=>{ e.preventDefault(); tryRelease(); }, {passive:false});
+canvas.addEventListener('mousedown', tryJump);
+canvas.addEventListener('mouseup', tryRelease);
+abilityBtn.addEventListener('click', useAbility);
+abilityBtn.addEventListener('touchstart', e=>{ e.preventDefault(); useAbility(); }, {passive:false});
+
+// ---------- PAUSE ----------
+function togglePause(){
+  if(state==='playing'){ state='paused'; pauseScreen.classList.remove('hidden'); }
+  else if(state==='paused'){ state='playing'; pauseScreen.classList.add('hidden'); lastTime=0; }
+}
+pauseBtn.addEventListener('click', togglePause);
+$('resumeBtn').addEventListener('click', togglePause);
+$('menuFromPause').addEventListener('click', ()=>{ pauseScreen.classList.add('hidden'); goToMenu(); });
+
+// ---------- SCREEN NAV ----------
+function hideAllOverlays(){
+  [startScreen,charScreen,pauseScreen,gameOverScreen,missionsScreen,achieveScreen,settingsScreen].forEach(s=>s.classList.add('hidden'));
+}
+function updateMenuStats(){ $('startBest').textContent=highScore; $('startCoins').textContent=totalCoins; }
+function goToMenu(){
+  state='menu'; hud.classList.add('hidden'); abilityBtn.classList.add('hidden');
+  comboTag.style.opacity='0'; powerupBar.innerHTML=''; bossBanner.style.opacity='0'; powerToast.style.opacity='0';
+  hideAllOverlays(); startScreen.classList.remove('hidden');
+  updateMenuStats();
+  checkDailyReward();
+}
+function startGame(){
+  resetRun(); state='playing'; lastTime=0;
+  hideAllOverlays(); hud.classList.remove('hidden'); abilityBtn.classList.remove('hidden');
+  bestVal.textContent=highScore;
+  updateComboUI();
+}
+$('playBtn').addEventListener('click', startGame);
+$('restartBtn').addEventListener('click', startGame);
+$('menuFromOver').addEventListener('click', goToMenu);
+$('charFromOver').addEventListener('click', ()=>{ hideAllOverlays(); openCharScreen(); });
+$('selectCharBtn').addEventListener('click', openCharScreen);
+$('backFromChar').addEventListener('click', ()=>{ hideAllOverlays(); startScreen.classList.remove('hidden'); });
+$('startFromChar').addEventListener('click', ()=>{ selectedCharId=previewCharId; localStorage.setItem(K.selected,selectedCharId); startGame(); });
+$('missionsBtn').addEventListener('click', ()=>{ hideAllOverlays(); renderMissions(); missionsScreen.classList.remove('hidden'); });
+$('backFromMissions').addEventListener('click', ()=>{ hideAllOverlays(); startScreen.classList.remove('hidden'); });
+$('achieveBtn').addEventListener('click', ()=>{ hideAllOverlays(); renderAchievements(); achieveScreen.classList.remove('hidden'); });
+$('backFromAchieve').addEventListener('click', ()=>{ hideAllOverlays(); startScreen.classList.remove('hidden'); });
+$('settingsBtn').addEventListener('click', ()=>{ hideAllOverlays(); refreshSettingsUI(); settingsScreen.classList.remove('hidden'); });
+$('backFromSettings').addEventListener('click', ()=>{ hideAllOverlays(); startScreen.classList.remove('hidden'); });
+
+// ---------- CHARACTER SELECT ----------
+function openCharScreen(){ state='charSelect'; hideAllOverlays(); charScreen.classList.remove('hidden'); renderCharGrid(); }
+function renderCharGrid(){
+  charGrid.innerHTML='';
+  CHARACTERS.forEach(c=>{
+    const unlocked=unlockedChars.includes(c.id);
+    const card=document.createElement('div');
+    card.className='charCard'+(c.id===previewCharId?' selected':'')+(unlocked?'':' locked');
+    card.innerHTML=`
+      <div style="width:34px;height:34px;border-radius:50%;margin:0 auto;background:${c.color};border:2px solid ${c.accent};"></div>
+      <div class="charName">${c.name}</div>
+      <div class="charAbility">${unlocked?c.abilityName:`🔒 ${c.unlockCoins} coins, score ${c.unlockScore}`}</div>
+      ${unlocked && c.levelPowers ? '<div class="charPowers">⚡ Levels up!</div>' : ''}
+      ${unlocked?'':'<div class="lockIcon">🔒</div>'}`;
+    card.addEventListener('click', ()=>{
+      if(unlocked){
+        previewCharId=c.id;
+        const extra = c.levelPowers ? ' Levels up to gain: '+c.levelPowers.map(p=>`${p.name} (Lv${p.level})`).join(', ')+'.' : '';
+        charInfoLine.textContent=`${c.name} — ${c.title}: ${c.abilityDesc}${extra}`;
+        renderCharGrid();
+      } else{
+        charInfoLine.textContent=`Locked: need ${c.unlockCoins} total coins and a run score of ${c.unlockScore}+.`;
+      }
+    });
+    charGrid.appendChild(card);
+  });
+}
+
+// ---------- SETTINGS ----------
+function refreshSettingsUI(){
+  $('musicToggle').classList.toggle('on', musicOn);
+  $('sfxToggle').classList.toggle('on', !muted);
+  $('graphicsToggle').textContent = gfxQuality==='high' ? 'High' : 'Low';
+}
+$('musicToggle').addEventListener('click', ()=>{
+  musicOn=!musicOn; sj(K.music,musicOn); refreshSettingsUI();
+  if(musicOn) startMusic(); else stopMusic();
+});
+$('sfxToggle').addEventListener('click', ()=>{ muted=!muted; sj(K.muted,muted); refreshSettingsUI(); });
+$('graphicsToggle').addEventListener('click', ()=>{
+  gfxQuality = gfxQuality==='high' ? 'low' : 'high';
+  localStorage.setItem(K.gfx, gfxQuality);
+  refreshSettingsUI();
+});
+
+// ---------- LOADING SEQUENCE ----------
+let loadProgress=0;
+function runLoading(){
+  const iv=setInterval(()=>{
+    loadProgress += 8+Math.random()*10;
+    loadingFill.style.width = Math.min(loadProgress,100)+'%';
+    if(loadProgress>=100){
+      clearInterval(iv);
+      setTimeout(()=>{ loadingScreen.classList.add('hidden'); introScreen.classList.remove('hidden'); if(musicOn) startMusic(); }, 250);
+    }
+  }, 120);
+}
+$('introContinueBtn').addEventListener('click', ()=>{ introScreen.classList.add('hidden'); goToMenu(); });
+runLoading();
+
+// ---------- PWA SERVICE WORKER REGISTRATION ----------
+if('serviceWorker' in navigator){
+  window.addEventListener('load', ()=>{
+    navigator.serviceWorker.register('service-worker.js').catch(err=>{
+      console.warn('Service worker registration failed:', err);
+    });
+  });
+}
+</script>
+</body>
+</html>
